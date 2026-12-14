@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MinWebbläsare">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>MinWebbläsare</title>
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+    body { margin: 0; background: #111; color: #fff; display: flex; flex-direction: column; height: 100vh; }
+    header { padding: 12px; background: #1c1c1e; display: flex; gap: 8px; padding-top: env(safe-area-inset-top, 12px); }
+    input { flex: 1; padding: 10px 14px; border-radius: 10px; border: none; background: #2c2c2e; color: #fff; font-size: 16px; }
+    button { padding: 10px 14px; border-radius: 10px; border: none; background: #0a84ff; color: #fff; font-weight: 600; font-size: 15px; cursor: pointer; }
+    .toolbar { display: flex; gap: 8px; padding: 8px 12px; background: #1c1c1e; border-bottom: 1px solid #333; overflow-x: auto; }
+    .chip { background: #2c2c2e; padding: 6px 12px; border-radius: 16px; font-size: 13px; white-space: nowrap; cursor: pointer; }
+    iframe { flex: 1; border: none; width: 100%; background: #fff; }
+    .notice { padding: 8px 12px; background: #2c2c2e; font-size: 12px; color: #aaa; text-align: center; }
+  </style>
+</head>
+<body>
+  <header>
+    <input id="urlInput" type="url" placeholder="Ange webbadress eller sökord..." autocapitalize="none" autocorrect="off">
+    <button onclick="openUrl(false)">Gå</button>
+    <button style="background:#30d158" onclick="openUrl(true)">Extern</button>
+  </header>
+  <div class="toolbar" id="bookmarks">
+    <span class="chip" onclick="loadPreset('https://wikipedia.org')">Wikipedia</span>
+    <span class="chip" onclick="loadPreset('https://svt.se')">SVT</span>
+    <span class="chip" onclick="saveBookmark()">+ Spara bokmärke</span>
+  </div>
+  <div class="notice">Tryck "Gå" för att visa här, eller "Extern" för sidor som blockerar inbäddning.</div>
+  <iframe id="viewer" src="https://wikipedia.org"></iframe>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('sw.js');
+    }
+
+    const input = document.getElementById('urlInput');
+    const viewer = document.getElementById('viewer');
+
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') openUrl(false); });
+
+    function formatUrl(raw) {
+      let url = raw.trim();
+      if (!url) return '';
+      if (!url.includes('.') || url.includes(' ')) {
+        return 'https://google.com' + encodeURIComponent(url);
+      }
+      if (!url.startsWith('http://') && !url.startsWith('https://')) {
+        url = 'https://' + url;
+      }
+      return url;
+    }
+
+    function openUrl(external) {
+      const url = formatUrl(input.value);
+      if (!url) return;
+      input.value = url;
+      if (external) {
+        window.open(url, '_blank');
+      } else {
+        viewer.src = url;
+      }
+    }
+
+    function loadPreset(url) {
+      input.value = url;
+      viewer.src = url;
+    }
+
+    function saveBookmark() {
+      const url = formatUrl(input.value);
+      if (!url) return;
+      const saved = JSON.parse(localStorage.getItem('my_bookmarks') || '[]');
+      if (!saved.includes(url)) {
+        saved.push(url);
+        localStorage.setItem('my_bookmarks', JSON.stringify(saved));
+        renderBookmarks();
+      }
+    }
+
+    function renderBookmarks() {
+      const bar = document.getElementById('bookmarks');
+      document.querySelectorAll('.saved-chip').forEach(el => el.remove());
+      const saved = JSON.parse(localStorage.getItem('my_bookmarks') || '[]');
+      saved.forEach(url => {
+        const span = document.createElement('span');
+        span.className = 'chip saved-chip';
+        span.textContent = url.replace(/^https?:\/\//, '').split('/')[0];
+        span.onclick = () => loadPreset(url);
+        bar.appendChild(span);
+      });
+    }
+    renderBookmarks();
+  </script>
+</body>
+</html>
